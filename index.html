@@ -418,6 +418,10 @@ a,button{-webkit-tap-highlight-color:transparent}
 .icta-sub{font-size:14px;color:var(--mid);margin-top:6px}
 .icta-actions{display:flex;gap:12px;flex-shrink:0;flex-wrap:wrap}
 @media(max-width:768px){.inline-cta{flex-direction:column;align-items:flex-start;padding:24px 20px;margin-top:40px}.icta-actions{width:100%;flex-direction:column}.icta-actions a{width:100%;justify-content:center}}
+/* CAL POPUP BACKDROP */
+#cal-backdrop{position:fixed;inset:0;z-index:9990;background:radial-gradient(ellipse at 50% 30%,rgba(196,149,106,.18),transparent 60%),rgba(5,5,10,.85);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+#cal-backdrop.open{opacity:1;visibility:visible}
+cal-modal-box{z-index:9999!important}
 /* CONTACT */
 .contact-modal{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
 .contact-modal.open{opacity:1;visibility:visible}
@@ -452,6 +456,7 @@ body.modal-open{overflow:hidden}
 </head>
 <body>
 
+<div id="cal-backdrop"></div>
 <div id="cursor"></div>
 <div id="cursor-ring"></div>
 
@@ -1004,12 +1009,28 @@ modal.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click'
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && modal.classList.contains('open')) closeContact(); });
 (function (C, A, L) { let p = function (a, ar) { a.q.push(ar); }; let d = C.document; C.Cal = C.Cal || function () { let cal = C.Cal; let ar = arguments; if (!cal.loaded) { cal.ns = {}; cal.q = cal.q || []; d.head.appendChild(d.createElement("script")).src = A; cal.loaded = true; } if (ar[0] === L) { const api = function () { p(api, arguments); }; const namespace = ar[1]; api.q = api.q || []; if (typeof namespace === "string") { cal.ns[namespace] = cal.ns[namespace] || api; p(cal.ns[namespace], ar); p(cal, ["initNamespace", namespace]); } else p(cal, ar); return; } p(cal, ar); }; })(window, "https://app.cal.com/embed/embed.js", "init");
 Cal("init", { origin: "https://cal.com" });
-Cal("ui", { theme: "dark", styles: { branding: { brandColor: "#c4956a" } }, hideEventTypeDetails: false, layout: "month_view" });
+Cal("ui", { theme: "dark", styles: { branding: { brandColor: "#c4956a" } }, cssVarsPerTheme: { dark: { "cal-bg": "#0d0d17", "cal-bg-muted": "#12121f", "cal-bg-emphasis": "#1a1a2e", "cal-border": "#252540", "cal-brand": "#c4956a" } }, hideEventTypeDetails: false, layout: "month_view" });
 let calReady = false;
 const calScript = [...document.scripts].find(x => x.src.includes('cal.com/embed/embed.js'));
 if (calScript) calScript.addEventListener('load', () => { calReady = true; });
 // Open the booking popup once the embed has loaded; otherwise fall back to the normal link
-document.querySelectorAll('a[data-cal-link]').forEach(a => a.addEventListener('click', e => { if (calReady) e.preventDefault(); }));
+const calBackdrop = document.getElementById('cal-backdrop');
+let calSeen = false;
+function closeCalBackdrop(){ calSeen = false; calBackdrop.classList.remove('open'); document.body.classList.remove('modal-open'); }
+document.querySelectorAll('a[data-cal-link]').forEach(a => a.addEventListener('click', e => {
+  if (!calReady) return;
+  e.preventDefault();
+  calBackdrop.classList.add('open'); document.body.classList.add('modal-open');
+}));
+// Hide our backdrop when the Cal.com popup is closed or removed
+new MutationObserver(() => {
+  if (!calBackdrop.classList.contains('open')) return;
+  const box = document.querySelector('cal-modal-box');
+  const visible = box && box.getAttribute('state') !== 'closed' && getComputedStyle(box).display !== 'none';
+  if (visible) calSeen = true;
+  else if (calSeen) closeCalBackdrop();
+}).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['state', 'style', 'class'] });
+calBackdrop.addEventListener('click', closeCalBackdrop);
 </script>
 </body>
 </html>
